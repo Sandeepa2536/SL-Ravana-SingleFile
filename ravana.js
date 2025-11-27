@@ -964,3 +964,145 @@ sock.ev.on("group-participants.update", async (update) => {
 
 
 
+/*───────────────────────────────────────────────
+          PART 12 — SYSTEM PACK (FINAL)
+───────────────────────────────────────────────*/
+
+const OWNER = "94700000000@s.whatsapp.net"; // << CHANGE THIS
+
+/*───────────────────────────────────────────────
+                   OWNER ONLY
+───────────────────────────────────────────────*/
+function isOwner(jid) {
+    return jid === OWNER;
+}
+
+/*───────────────────────────────────────────────
+                   BOT SHUTDOWN
+───────────────────────────────────────────────*/
+
+cmd("shutdown", "Turn off bot", true,
+    async ({ sock, from, sender }) => {
+        if (!isOwner(sender))
+            return sendText(sock, from, "❌ Owner only");
+
+        await sendText(sock, from, "🛑 Bot shutting down…");
+        process.exit(0);
+    }
+);
+
+/*───────────────────────────────────────────────
+                   BOT RESTART
+───────────────────────────────────────────────*/
+
+cmd("restart", "Restart bot", true,
+    async ({ sock, from, sender }) => {
+        if (!isOwner(sender))
+            return sendText(sock, from, "❌ Owner only");
+
+        await sendText(sock, from, "🔄 Restarting…");
+
+        process.on("exit", () => {
+            require("child_process").spawn(
+                process.argv.shift(),
+                process.argv,
+                { cwd: process.cwd(), detached: true, stdio: "inherit" }
+            );
+        });
+
+        process.exit();
+    }
+);
+
+/*───────────────────────────────────────────────
+                ANTI BAD WORD FILTER
+───────────────────────────────────────────────*/
+
+const badWords = ["fuck", "badu", "puta", "idiot", "ponnaya", "kiributh"]; 
+
+sock.ev.on("messages.upsert", async ({ messages }) => {
+    const m = messages[0];
+    if (!m.message || !m.key.remoteJid.endsWith("@g.us")) return;
+
+    const text = m.message.conversation || 
+                 m.message.extendedTextMessage?.text || "";
+
+    // Detect bad word
+    if (badWords.some(w => text.toLowerCase().includes(w))) {
+        await sendText(sock, m.key.remoteJid,
+            `⚠️ <@${m.sender.split("@")[0]}> *Bad word detected!* ❌`,
+            { mentions: [m.sender] }
+        );
+    }
+});
+
+/*───────────────────────────────────────────────
+                    AUTO REPLY
+───────────────────────────────────────────────*/
+
+sock.ev.on("messages.upsert", async ({ messages }) => {
+    const m = messages[0];
+    if (!m.message) return;
+
+    const text = (
+        m.message.conversation ||
+        m.message.extendedTextMessage?.text ||
+        ""
+    ).toLowerCase();
+
+    if (text === "hi" || text === "hello") {
+        sendText(sock, m.key.remoteJid, "👋 Hello! How can I help?");
+    }
+
+    if (text.includes("owner")) {
+        sendText(sock, m.key.remoteJid,
+            `👑 *Bot Owner:* wa.me/${OWNER.replace("@s.whatsapp.net", "")}`
+        );
+    }
+});
+
+/*───────────────────────────────────────────────
+                     MENU COMMAND
+───────────────────────────────────────────────*/
+
+cmd("menu", "Show bot commands", false,
+    async ({ sock, from }) => {
+        const menu = `
+🟣 *RAVANA-MD SYSTEM MENU*
+
+📌 General Commands:
+• .alive
+• .menu
+• .ai <text>
+• .song <name>
+• .video <name>
+
+🎵 Media Tools:
+• .sticker / .s
+• .photo
+• .logo <text>
+
+👥 Group Management:
+• .kick <num>
+• .add <num>
+• .promote <num>
+• .demote <num>
+• .mute
+• .unmute
+
+⚙️ System:
+• .restart
+• .shutdown
+
+👑 Owner:
+• Owner Only Commands Enabled
+        `;
+
+        sendText(sock, from, menu);
+    }
+);
+
+/*───────────────────────────────────────────────
+              PART 12 — SYSTEM PACK END
+───────────────────────────────────────────────*/
+
